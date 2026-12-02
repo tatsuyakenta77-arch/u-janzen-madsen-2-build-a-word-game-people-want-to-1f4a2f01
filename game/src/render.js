@@ -151,13 +151,13 @@ export function createRenderer(canvas) {
 
   function drawHud(state) {
     context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 108, 26, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 108, 26, PALETTE.text, 'center');
+    text(scoreLabel(state.score), 24, 120, 26, PALETTE.text, 'left');
+    text(levelLabel(state.level), FIELD.width / 2, 120, 26, PALETTE.text, 'center');
     const firstHeart = FIELD.width - 24 - HEARTS * (HEART_SIZE + HEART_GAP) + HEART_GAP;
-    plain('Lives', firstHeart - 14, 112, 22, PALETTE.text, 'right');
+    plain('Lives', firstHeart - 14, 124, 22, PALETTE.text, 'right');
     for (let heart = 0; heart < HEARTS; heart += 1) {
       const cx = firstHeart + heart * (HEART_SIZE + HEART_GAP) + HEART_SIZE / 2;
-      const cy = 108 + HEART_SIZE / 2 + 4;
+      const cy = 120 + HEART_SIZE / 2 + 4;
       context.fillStyle = heart < state.hearts ? PALETTE.heart : PALETTE.heartLost;
       context.beginPath();
       context.arc(cx - 6, cy - 3, 7, 0, Math.PI * 2);
@@ -171,8 +171,9 @@ export function createRenderer(canvas) {
       context.fill();
     }
     if (state.combo >= 2) {
-      text(comboLabel(Math.min(state.combo, 5)), 24, 140, 24, PALETTE.accent, 'left');
+      text(comboLabel(Math.min(state.combo, 5)), 24, 152, 24, PALETTE.accent, 'left');
     }
+    context.textBaseline = 'alphabetic';
   }
 
   function drawPop(state) {
@@ -224,6 +225,9 @@ export function createRenderer(canvas) {
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.fillStyle = PALETTE.backdrop;
     context.fillRect(0, 0, canvas.width, canvas.height);
+    // The HUD draws with a 'top' baseline; reset here so no frame's baseline
+    // leaks into the next frame's tiles and tray letters.
+    context.textBaseline = 'alphabetic';
     const shake = state.shake > 0 ? Math.sin(state.shake * 47) * 7 * (state.shake / 0.3) : 0;
     context.setTransform(view.scale, 0, 0, view.scale, view.x + shake * view.scale, view.y);
     drawField(state);
