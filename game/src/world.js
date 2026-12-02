@@ -28,7 +28,7 @@ export function createWorld(random) {
   };
   const tiles = [];
   for (let index = 0; index < POOL_SIZE; index += 1) {
-    tiles.push({ active: false, letter: 'A', x: 0, y: 0, size: TILE.size, speed: 0 });
+    tiles.push({ active: false, letter: 'A', x: 0, y: 0, size: TILE.size, width: TILE.size, height: TILE.size, speed: 0 });
   }
   const state = {
     tray,
@@ -118,6 +118,8 @@ export function createWorld(random) {
     tile.active = true;
     tile.letter = letter;
     tile.size = TILE.size;
+    tile.width = TILE.size;
+    tile.height = TILE.size;
     tile.x = random() * (FIELD.width - tile.size);
     tile.y = -tile.size;
     tile.speed = tileSpeed() * (0.9 + random() * 0.2);

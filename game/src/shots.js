@@ -9,16 +9,19 @@ import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 5;
 const PLAY_SECONDS = 26;
+/** The end scene plays well first, so its game-over screen carries a real score, then goes reckless. */
+const END_GOOD_SECONDS = 20;
 const END_LIMIT_SECONDS = 600;
 /** How far ahead, in seconds, the autopilot looks for a wrong tile landing. */
-const HORIZON = 0.45;
+const HORIZON = 0.5;
+const SAMPLE = 0.05;
 const DIRECTIONS = [-1, 0, 1];
 
 /**
  * Of the three ways the tray could move, the one that gets closest to the
- * next letter the word needs without sitting under a wrong tile that is
- * about to land. A wrong tile about to land on a candidate spot costs far
- * more than being far from the letter.
+ * next letter the word needs without crossing a wrong tile's path. Each
+ * direction is walked forward in small steps and a wrong tile landing on the
+ * tray at any step costs far more than being far from the letter.
  */
 function autopilot(state, neededLetter) {
   const tray = state.tray;
@@ -32,18 +35,24 @@ function autopilot(state, neededLetter) {
   let best = 0;
   let bestScore = -Infinity;
   for (const direction of DIRECTIONS) {
-    const x = Math.min(
-      FIELD.width - tray.width,
-      Math.max(0, tray.x + direction * TRAY.speed * HORIZON),
-    );
-    let score = -Math.abs(x + tray.width / 2 - wantedX);
-    for (let index = 0; index < state.tiles.length; index += 1) {
-      const tile = state.tiles[index];
-      if (!tile.active || tile.letter === neededLetter) continue;
-      const landsSoon = tile.y + tile.size + tile.speed * HORIZON > tray.y;
-      const overlaps = tile.x < x + tray.width && tile.x + tile.size > x;
-      if (landsSoon && overlaps) score -= 1000;
+    let x = tray.x;
+    let score = 0;
+    let danger = 0;
+    for (let t = SAMPLE; t <= HORIZON; t += SAMPLE) {
+      x = Math.min(
+        FIELD.width - tray.width,
+        Math.max(0, tray.x + direction * TRAY.speed * t),
+      );
+      for (let index = 0; index < state.tiles.length; index += 1) {
+        const tile = state.tiles[index];
+        if (!tile.active || tile.letter === neededLetter) continue;
+        const y = tile.y + tile.speed * t;
+        const overlaps = tile.x < x + tray.width && tile.x + tile.size > x
+          && y + tile.size > tray.y && y < tray.y + tray.height;
+        if (overlaps) danger += 1;
+      }
     }
+    score = -Math.abs(x + tray.width / 2 - wantedX) - danger * 1000;
     if (score > bestScore) {
       bestScore = score;
       best = direction;
@@ -78,10 +87,11 @@ export function stageShot(name, world) {
     return { screen: SCREEN_TITLE, best: 0 };
   }
   const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const pilot = name === 'end' ? recklessPilot : autopilot;
   for (let index = 0; index < limit / STEP; index += 1) {
+    const good = name !== 'end' || index < END_GOOD_SECONDS / STEP;
     const needed = world.neededLetter();
-    if (world.step(STEP, pilot(world.state, needed), null, false) & EVENT_OVER) break;
+    const direction = good ? autopilot(world.state, needed) : recklessPilot(world.state, needed);
+    if (world.step(STEP, direction, null, false) & EVENT_OVER) break;
   }
   const over = world.state.hearts === 0;
   return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
